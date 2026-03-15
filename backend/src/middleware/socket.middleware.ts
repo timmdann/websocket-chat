@@ -1,5 +1,6 @@
 import { Socket } from "socket.io";
 import jwt from "jsonwebtoken";
+import { env } from "../config/env";
 
 export interface TokenPayload {
   id: number;
@@ -13,18 +14,14 @@ export const socketAuthMiddleware = (
 ) => {
   const token =
     socket.handshake.auth.token ||
-    socket.handshake.query.token ||
-    socket.handshake.headers.token;
+    socket.handshake.query.token;
 
   if (!token) {
     return next(new Error("Authentication error: no token."));
   }
 
   try {
-    const payload = jwt.verify(
-      token as string,
-      process.env.JWT_SECRET!,
-    ) as TokenPayload;
+    const payload = jwt.verify(token as string, env.JWT_SECRET) as TokenPayload;
     socket.data.user = payload;
     next();
   } catch {

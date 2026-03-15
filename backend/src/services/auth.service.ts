@@ -1,23 +1,9 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { userRepository } from "../repositories/user.repository";
-
-const NICKNAME_REGEX = /^[a-zA-Z0-9_]{3,}$/;
-
-const COLORS = [
-  "#e74c3c",
-  "#e67e22",
-  "#f1c40f",
-  "#2ecc71",
-  "#1abc9c",
-  "#3498db",
-  "#9b59b6",
-  "#e91e63",
-];
-
-const getRandomColor = (): string => {
-  return COLORS[Math.floor(Math.random() * COLORS.length)]!;
-};
+import { getRandomColor } from "../utils/colors";
+import { NICKNAME_REGEX } from "../middleware/validate.middleware";
+import { env } from "../config/env";
 
 export const authService = {
   login: async (username: string, password: string) => {
@@ -27,22 +13,20 @@ export const authService = {
       );
     }
 
-    const userCount = await userRepository.count();
     let user = await userRepository.findByUsername(username);
 
     if (!user) {
       const hashedPassword = await bcrypt.hash(password, 10);
-      const isFirstUser = userCount === 0;
-
-      user = await userRepository.create({
+      user = await userRepository.createInitial({
         username,
         password: hashedPassword,
         color: getRandomColor(),
-        isAdmin: isFirstUser,
       });
     } else {
       if (!user.password) {
-        throw new Error("This account uses Google sign-in. Please log in with Google.");
+        throw new Error(
+          "This account uses Google sign-in. Please log in with Google.",
+        );
       }
       const isPasswordValid = await bcrypt.compare(password, user.password);
       if (!isPasswordValid) {
@@ -56,7 +40,7 @@ export const authService = {
 
     const token = jwt.sign(
       { id: user.id, username: user.username, isAdmin: user.isAdmin },
-      process.env.JWT_SECRET!,
+      env.JWT_SECRET,
       { expiresIn: "24h" },
     );
 
@@ -71,11 +55,17 @@ export const authService = {
     };
   },
 
-  googleLogin: async (googleId: string, email: string, displayName: string) => {
+  googleLogin: async (
+    googleId: string,
+    email: string,
+    displayName: string,
+  ) => {
     let user = await userRepository.findByGoogleId(googleId);
 
     if (!user) {
-      let username = displayName.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_]/g, "");
+      let username = displayName
+        .replace(/\s+/g, "_")
+        .replace(/[^a-zA-Z0-9_]/g, "");
       if (username.length < 3) username = `user_${googleId.slice(0, 8)}`;
 
       const existingByUsername = await userRepository.findByUsername(username);
@@ -83,13 +73,11 @@ export const authService = {
         username = `${username}_${googleId.slice(0, 4)}`;
       }
 
-      const userCount = await userRepository.count();
-      user = await userRepository.create({
+      user = await userRepository.createInitial({
         username,
         googleId,
         email,
         color: getRandomColor(),
-        isAdmin: userCount === 0,
       });
     }
 
@@ -99,7 +87,7 @@ export const authService = {
 
     const token = jwt.sign(
       { id: user.id, username: user.username, isAdmin: user.isAdmin },
-      process.env.JWT_SECRET!,
+      env.JWT_SECRET,
       { expiresIn: "24h" },
     );
 

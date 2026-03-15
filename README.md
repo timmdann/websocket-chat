@@ -17,19 +17,22 @@ cp .env.example .env   # or create .env manually (see below)
 npm install
 ```
 
-Create `backend/.env`:
+Create `backend/.env` (copy from `backend/.env.example`):
 
 ```env
 PORT=3000
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/chatapp"
-JWT_SECRET=your_super_secret_key_change_this
-SESSION_SECRET=your_session_secret_change_this
+JWT_SECRET=your_super_secret_key_at_least_32_characters_long
+SESSION_SECRET=your_session_secret_16chars
 FRONTEND_URL=http://localhost:5173
+BACKEND_URL=http://localhost:3000
 
 # Google OAuth2 (optional — only required for Google Sign-In)
 GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
 ```
+
+> **Note:** `JWT_SECRET` must be at least 32 characters. The app will refuse to start if any required variable is missing.
 
 ### 2. Set up the database
 
@@ -52,6 +55,7 @@ Server starts at **http://localhost:3000**
 
 ```bash
 cd ../frontend
+cp .env.example .env        # VITE_API_URL=http://localhost:3000
 npm install
 npm run dev
 ```
