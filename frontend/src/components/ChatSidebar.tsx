@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Box,
   Typography,
@@ -67,13 +67,13 @@ export const ChatSidebar = ({
     return onlineUsers.some((u) => u.id === userId);
   };
 
-  const displayUsers = currentUser.isAdmin
-    ? allUsers.filter((u) =>
-        u.username.toLowerCase().includes(search.toLowerCase()),
-      )
-    : onlineUsers.filter((u) =>
-        u.username.toLowerCase().includes(search.toLowerCase()),
-      );
+  const displayUsers = useMemo(() => {
+    const term = search.toLowerCase();
+    if (currentUser.isAdmin) {
+      return allUsers.filter((u) => u.username.toLowerCase().includes(term));
+    }
+    return onlineUsers.filter((u) => u.username.toLowerCase().includes(term));
+  }, [currentUser.isAdmin, allUsers, onlineUsers, search]);
 
   const sidebarContent = (
     <Box
@@ -91,7 +91,7 @@ export const ChatSidebar = ({
           src={getAvatarUrl(currentUser.username, 40)}
           sx={{ bgcolor: currentUser.color, width: 40, height: 40 }}
         >
-          {currentUser.username[0].toUpperCase()}
+          {currentUser.username[0]?.toUpperCase()}
         </Avatar>
         <Box sx={{ flex: 1 }}>
           <Typography variant="subtitle2" fontWeight={600}>
@@ -156,14 +156,9 @@ export const ChatSidebar = ({
               <Box sx={{ position: "relative", flexShrink: 0 }}>
                 <Avatar
                   src={getAvatarUrl(user.username, 32)}
-                  sx={{
-                    bgcolor: user.color,
-                    width: 32,
-                    height: 32,
-                    fontSize: 14,
-                  }}
+                  sx={{ bgcolor: user.color, width: 32, height: 32, fontSize: 14 }}
                 >
-                  {user.username[0].toUpperCase()}
+                  {user.username[0]?.toUpperCase()}
                 </Avatar>
                 {currentUser.isAdmin && (
                   <Box
@@ -194,7 +189,7 @@ export const ChatSidebar = ({
                       sx={{ height: 16, fontSize: 10 }}
                     />
                   )}
-                  {currentUser.isAdmin && (user as UserListItem).isBanned && (
+                  {currentUser.isAdmin && user.isBanned && (
                     <Chip
                       label="banned"
                       size="small"
@@ -202,7 +197,7 @@ export const ChatSidebar = ({
                       sx={{ height: 16, fontSize: 10 }}
                     />
                   )}
-                  {currentUser.isAdmin && (user as UserListItem).isMuted && (
+                  {currentUser.isAdmin && user.isMuted && (
                     <Chip
                       label="muted"
                       size="small"
@@ -215,36 +210,32 @@ export const ChatSidebar = ({
 
               {currentUser.isAdmin && !isCurrentUser && (
                 <Box sx={{ display: "flex", flexShrink: 0 }}>
-                  <Tooltip
-                    title={(user as UserListItem).isMuted ? "Unmute" : "Mute"}
-                  >
+                  <Tooltip title={user.isMuted ? "Unmute" : "Mute"}>
                     <IconButton
                       size="small"
                       onClick={() =>
-                        (user as UserListItem).isMuted
+                        user.isMuted
                           ? handleUnmute(user.id)
                           : handleMute(user.id)
                       }
                     >
-                      {(user as UserListItem).isMuted ? (
+                      {user.isMuted ? (
                         <VolumeUp fontSize="small" color="warning" />
                       ) : (
                         <VolumeOff fontSize="small" />
                       )}
                     </IconButton>
                   </Tooltip>
-                  <Tooltip
-                    title={(user as UserListItem).isBanned ? "Unban" : "Ban"}
-                  >
+                  <Tooltip title={user.isBanned ? "Unban" : "Ban"}>
                     <IconButton
                       size="small"
                       onClick={() =>
-                        (user as UserListItem).isBanned
+                        user.isBanned
                           ? handleUnban(user.id)
                           : handleBan(user.id)
                       }
                     >
-                      {(user as UserListItem).isBanned ? (
+                      {user.isBanned ? (
                         <CheckCircle fontSize="small" color="success" />
                       ) : (
                         <Block fontSize="small" color="error" />

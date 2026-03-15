@@ -1,4 +1,10 @@
 import { prisma } from "../config/database";
+import { Prisma } from "../generated/prisma/client";
+
+type TxClient = Omit<
+  typeof prisma,
+  "$connect" | "$disconnect" | "$on" | "$transaction" | "$extends"
+>;
 
 export const userRepository = {
   findByUsername: (username: string) => {
@@ -13,19 +19,23 @@ export const userRepository = {
     return prisma.user.findUnique({ where: { googleId } });
   },
 
-  create: (data: {
+  // Atomically creates a user and determines if they're the first (admin).
+  // Uses serializable isolation to prevent the race condition where two
+  // simultaneous registrations both see userCount=0 and both become admins.
+  createInitial: (data: {
     username: string;
     password?: string;
     googleId?: string;
     email?: string;
     color: string;
-    isAdmin: boolean;
   }) => {
-    return prisma.user.create({ data });
-  },
-
-  count: () => {
-    return prisma.user.count();
+    return prisma.$transaction(
+      async (tx: TxClient) => {
+        const adminExists = await tx.user.findFirst({ where: { isAdmin: true } });
+        return tx.user.create({ data: { ...data, isAdmin: !adminExists } });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   },
 
   update: (

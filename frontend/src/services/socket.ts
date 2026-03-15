@@ -1,6 +1,6 @@
 import { io, Socket } from "socket.io-client";
 
-const SOCKET_URL = "http://localhost:3000";
+const SOCKET_URL = import.meta.env.VITE_API_URL as string;
 
 let socket: Socket | null = null;
 
@@ -15,7 +15,7 @@ export const connectSocket = (token: string): Socket => {
   }
 
   socket = io(SOCKET_URL, {
-    extraHeaders: { token },
+    auth: { token },
     reconnection: true,
     reconnectionAttempts: 5,
     reconnectionDelay: 1000,

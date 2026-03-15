@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, AppBar, Toolbar, Typography, IconButton, useMediaQuery, useTheme } from "@mui/material";
+import {
+  Box,
+  AppBar,
+  Toolbar,
+  Typography,
+  IconButton,
+  Alert,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
 import { Menu } from "@mui/icons-material";
 import { authStore } from "../store/auth.store";
 import { connectSocket, disconnectSocket, getSocket } from "../services/socket";
@@ -15,6 +24,7 @@ export const ChatPage = () => {
   const [onlineUsers, setOnlineUsers] = useState<User[]>([]);
   const [isMuted, setIsMuted] = useState(false);
   const [allUsers, setAllUsers] = useState<UserListItem[]>([]);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const currentUser = authStore.getUser();
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const theme = useTheme();
@@ -31,7 +41,12 @@ export const ChatPage = () => {
     const socket = connectSocket(token);
 
     socket.on("connect", () => {
+      setConnectionError(null);
       socket.emit("join");
+    });
+
+    socket.on("connect_error", (err) => {
+      setConnectionError(err.message);
     });
 
     socket.on("messages_history", (data: Message[]) => {
@@ -39,7 +54,10 @@ export const ChatPage = () => {
     });
 
     socket.on("new_message", (message: Message) => {
-      setMessages((prev) => [...prev, message]);
+      setMessages((prev) => {
+        const next = [...prev, message];
+        return next.length > 100 ? next.slice(-100) : next;
+      });
     });
 
     socket.on("users_online", (users: User[]) => {
@@ -70,8 +88,19 @@ export const ChatPage = () => {
       setIsMuted(false);
     });
 
-    return () => {};
-  }, []);
+    return () => {
+      socket.off("connect");
+      socket.off("connect_error");
+      socket.off("messages_history");
+      socket.off("new_message");
+      socket.off("users_online");
+      socket.off("force_disconnect");
+      socket.off("banned");
+      socket.off("users_list");
+      socket.off("muted");
+      socket.off("unmuted");
+    };
+  }, [navigate]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -90,9 +119,15 @@ export const ChatPage = () => {
     navigate("/login");
   };
 
+  if (!currentUser) {
+    return null;
+  }
+
   return (
     <Box sx={{ display: "flex", height: "100vh", overflow: "hidden" }}>
-      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <Box
+        sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}
+      >
         {isMobile && (
           <AppBar position="static" color="default" elevation={1}>
             <Toolbar variant="dense">
@@ -105,16 +140,21 @@ export const ChatPage = () => {
             </Toolbar>
           </AppBar>
         )}
+        {connectionError && (
+          <Alert severity="error" sx={{ m: 1 }}>
+            Connection error: {connectionError}
+          </Alert>
+        )}
         <ChatMessages
           messages={messages}
-          currentUser={currentUser!}
+          currentUser={currentUser}
           messagesEndRef={messagesEndRef}
         />
         <ChatInput onSend={handleSendMessage} isMuted={isMuted} />
       </Box>
       <ChatSidebar
         onlineUsers={onlineUsers}
-        currentUser={currentUser!}
+        currentUser={currentUser}
         onLogout={handleLogout}
         allUsers={allUsers}
         open={sidebarOpen}

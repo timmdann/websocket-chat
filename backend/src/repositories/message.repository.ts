@@ -1,10 +1,10 @@
 import { prisma } from "../config/database";
 
 export const messageRepository = {
-  getLast20: () => {
-    return prisma.message.findMany({
+  getLast20: async () => {
+    const messages = await prisma.message.findMany({
       take: 20,
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" },
       include: {
         user: {
           select: {
@@ -14,6 +14,7 @@ export const messageRepository = {
         },
       },
     });
+    return messages.reverse();
   },
 
   create: (userId: number, content: string) => {
